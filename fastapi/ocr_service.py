@@ -47,6 +47,8 @@ from PIL import Image
 
 
 MODEL_NAME = "rapidocr-lite"
+# 模型别名: 客户端可传 rapidocr / rapidocr-lite 任一名称 (兼容不同配置)
+MODEL_ALIASES = {"rapidocr", "rapidocr-lite", MODEL_NAME}
 HOST = "0.0.0.0"
 PORT = 8007
 
@@ -142,21 +144,26 @@ async def healthz():
 async def list_models():
     return {
         "object": "list",
-        "data": [{
-            "id": MODEL_NAME,
-            "object": "model",
-            "owned_by": "rapidocr",
-            "capabilities": ["cpu-ocr", "chinese", "english"],
-        }],
+        "data": [
+            {"id": alias, "object": "model", "owned_by": "rapidocr",
+             "capabilities": ["cpu-ocr", "chinese", "english"]}
+            for alias in sorted(MODEL_ALIASES)
+        ],
     }
 
 
+# 多路径注册: 兼容三种 OpenAI 客户端行为 ——
+#   1. baseUrl 止于 /v1, 客户端自行拼 /chat/completions (官方惯例)
+#   2. baseUrl 已含完整路径 /v1/chat/completions, 客户端直发
+#   3. 客户端在完整路径 baseUrl 上再拼一次 (双路径)
+@app.post("/chat/completions")
+@app.post("/v1/chat/completions/chat/completions")
 @app.post("/v1/chat/completions")
 async def chat_completions(request: ChatCompletionRequest):
-    if request.model != MODEL_NAME:
+    if request.model not in MODEL_ALIASES:
         raise HTTPException(
             status_code=404,
-            detail=f"Model '{request.model}' not found (supported: {MODEL_NAME})",
+            detail=f"Model '{request.model}' not found (supported: {sorted(MODEL_ALIASES)})",
         )
 
     # 提取 messages 里的 base64 data URI
@@ -204,6 +211,8 @@ class OcrPathRequest(BaseModel):
     image_path: str
 
 
+@app.post("/ocr")
+@app.post("/v1/ocr/ocr")
 @app.post("/v1/ocr")
 async def ocr_direct(req: OcrPathRequest):
     """直接 OCR 接口 (本地开发用, 传图片路径)"""

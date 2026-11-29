@@ -13,6 +13,8 @@
 ## 端点 (OpenAI 兼容)
 
 - `POST /v1/chat/completions` — messages 里放 `data:image` 的 `image_url`, 返回识别文本
+  - **多路径兼容**: 同时注册 `/v1/chat/completions`、`/chat/completions`、`/v1/chat/completions/chat/completions`，无论客户端 baseUrl 写到哪一层都不会 404
+  - **模型名兼容**: 传 `rapidocr` 或 `rapidocr-lite` 均可（`MODEL_ALIASES`）
 - `POST /v1/ocr` — 直接传图片路径 (本地开发用, 单字段 `{"image_path": "..."}`)
 - `GET /v1/models` — OpenAI 兼容 model 列表
 - `GET /healthz` — 健康检查
@@ -55,4 +57,5 @@ curl -s -X POST http://127.0.0.1:8007/v1/chat/completions \
 - **无 Docker**: 直接本地 venv 跑, 适合开发调试 / 单机部署
 - **opencv**: 用 `opencv-python` (非 headless, Windows 直接能用), 不需要 Docker 版那套 headless 强制替换
 - **端口**: 默认 8007 (Docker 版 8006 / Paddle 版 8005 / 旧 app.py 8004), 可 `--port` 自定义
+- **OpenAI 客户端 baseUrl 兼容**: 服务端同时注册 `/v1/chat/completions` 与裸 `/chat/completions` 与双路径，baseUrl 写 `.../v1` 或 `.../v1/chat/completions` 均可；模型名 `rapidocr` / `rapidocr-lite` 都收
 - **依赖更少**: 去掉 `python-multipart` / 显式 `shapely` (转交传递依赖)
