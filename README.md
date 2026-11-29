@@ -70,7 +70,7 @@ curl -s -X POST http://127.0.0.1:8006/v1/chat/completions \
 ```json
 {
   "choices":[{"index":0,"message":{"role":"assistant",
-    "content":"8:30\n详情\n中信科移动\nCICTMobile\n...\n端午物资兑换链接"},
+    "content":"8:30\n详情\n公司名称\nCompany\n...\n端午物资兑换链接"},
     "finish_reason":"stop"}],
   "metadata":{"engine":"RapidOCR","mode":"CPU","processing_time_ms":3147,"texts_count":21}
 }

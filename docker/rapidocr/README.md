@@ -16,7 +16,7 @@
 | 识别效果 | 基准 | **同源模型，效果打平**（详见项目 `probe_compare.py` 结论） |
 
 > 两版用的是**同一套 PaddleOCR v4 模型**（Paddle 格式 vs ONNX 格式），因此识别结果实质等价，
-> 差异仅在 3 处空格 / 框切法（`CICT Mobile` vs `CICTMobile` 等），无错字。
+> 差异仅在 3 处空格 / 框切法（`ABC Def` vs `ABCDef` 等），无错字。
 
 ## 文件清单
 
