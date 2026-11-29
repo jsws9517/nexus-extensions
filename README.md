@@ -22,9 +22,7 @@
 ## 快速开始
 
 ```bash
-cd fastapi
-
-# 1. 建最小 venv (已建好可跳过)
+# 1. 在仓库根目录建最小 venv (已建好可跳过)
 python -m venv .venv
 .venv\Scripts\activate        # Windows
 # source .venv/bin/activate   # Linux/macOS
