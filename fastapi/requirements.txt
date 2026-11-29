@@ -1,0 +1,8 @@
+# RapidOCR FastAPI 本地 venv 最小依赖 (Windows/Linux, 非 Docker)
+# 引擎: rapidocr-onnxruntime (ONNX Runtime CPU, 模型内置离线)
+# Web:  fastapi + uvicorn (Windows 用裸 uvicorn, uvloop 不兼容)
+fastapi>=0.111.0
+uvicorn>=0.29.0
+pillow>=10.0.0
+rapidocr-onnxruntime>=1.4.4
+onnxruntime>=1.17.0
