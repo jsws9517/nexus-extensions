@@ -38,6 +38,13 @@ docker compose -f docker/rapidocr/docker-compose.yml build
 
 # 自定义端口 (例: 9001)
 RAPID_PORT=9001 docker compose -f docker/rapidocr/docker-compose.yml up -d
+
+# 按需启动（后台）
+docker compose up -d
+# 手动停止（stop：保留容器，符合 unless-stopped）
+docker compose stop
+# down：删除容器（下次 up 重建）
+docker compose down
 ```
 
 ### build 环境变量（非必需，排障时才用）
