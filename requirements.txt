@@ -1,8 +1,9 @@
-# RapidOCR FastAPI 本地 venv 最小依赖 (Windows/Linux, 非 Docker)
+# RapidOCR FastAPI 本地 venv 最小依赖 (Windows / Linux)
 # 引擎: rapidocr-onnxruntime (ONNX Runtime CPU, 模型内置离线)
-# Web:  fastapi + uvicorn (Windows 用裸 uvicorn, uvloop 不兼容)
-fastapi>=0.111.0
-uvicorn>=0.29.0
-pillow>=10.0.0
-rapidocr-onnxruntime>=1.4.4
-onnxruntime>=1.17.0
+# 版本锁定: 在 Linux + Python 3.13.5 与 Windows + Python 3.12 双平台实测可安装可运行;
+# rapidocr-onnxruntime 1.2.3 输出 3 元组 [box, text, conf], ocr_service.py 已兼容
+fastapi==0.165.0
+uvicorn==0.55.0
+pillow==13.0.0
+onnxruntime==1.32.0
+rapidocr-onnxruntime==1.2.3

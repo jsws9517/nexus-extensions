@@ -63,15 +63,11 @@ def _get_engine() -> RapidOCR:
     if _ENGINE is None:
         t0 = time.time()
         print("[INFO] 初始化 RapidOCR 引擎 (ONNX Runtime CPU, 模型随包内置, 离线)...")
-        # 模型路径全 None → 自动使用 rapidocr-onnxruntime 包内置 models/*.onnx
-        _ENGINE = RapidOCR(
-            det_use_cpu=True,
-            rec_use_cpu=True,
-            cls_use_cpu=True,
-            det_score_threshold=0.3,
-            rec_score_threshold=0.5,
-            verbose=False,
-        )
+        # 用默认构造 RapidOCR() —— 不传任何版本相关 kwarg:
+        #   rapidocr-onnxruntime 1.2.3 与 1.4.x 的构造参数不一致 (1.2.3 要求 override
+        #   必含 model_path, 传 det_use_cpu/verbose 等会触发 KeyError), 默认构造
+        #   两版都走内置 ONNX 模型 + CPU + 合理阈值, 一份代码跨版本兼容。
+        _ENGINE = RapidOCR()
         _ENGINE_INIT_MS = round((time.time() - t0) * 1000)
         print(f"[INFO] RapidOCR 引擎就绪 ({_ENGINE_INIT_MS}ms)")
     return _ENGINE

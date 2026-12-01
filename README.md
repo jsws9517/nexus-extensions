@@ -36,6 +36,12 @@ python ocr_service.py --port 8007
 python ocr_service.py --port 8007 --prewarm
 ```
 
+> **跨版本说明**: 服务端用默认 `RapidOCR()` 构造 (不传 `det_use_cpu`/`verbose` 等版本相关 kwarg)。
+> 因为 `rapidocr-onnxruntime` 1.2.x 与 1.4.x 的构造参数不一致 — 1.2.3 要求任何 override 必含
+> `model_path` 键, 传 `det_use_cpu`/`det_score_threshold` 等会触发 `KeyError: 'model_path'`。
+> 默认构造两版都走内置 ONNX 模型 + CPU + 合理阈值, 一份代码 1.2.x / 1.4.x 都能跑;
+> `requirements.txt` 仍钉 `1.4.4`(行为稳定), 老环境降到 `1.2.3` 也无需改代码。
+
 ## 测试
 
 ```bash
