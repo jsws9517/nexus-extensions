@@ -1,0 +1,9 @@
+# Runtime / model
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+
+# Local model caches (prefer the user-level HF cache; keep the repo clean)
+models/
+.cache/
