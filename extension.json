@@ -1,0 +1,13 @@
+{
+  "name": "paddle-ocr",
+  "kind": "feature",
+  "type": "executable",
+  "branch": "main",
+  "summary": {
+    "en": "PaddleOCR standalone Windows executable with an OpenAI-compatible OCR API.",
+    "zh": "PaddleOCR 独立 Windows 可执行文件，提供 OpenAI 兼容 OCR 接口。"
+  },
+  "entry": "paddle-ocr.exe",
+  "ports": [8005],
+  "status": "stable"
+}
