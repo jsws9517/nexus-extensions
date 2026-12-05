@@ -1,0 +1,12 @@
+{
+  "name": "florence-http",
+  "kind": "feature",
+  "type": "service",
+  "branch": "feat/florence-http",
+  "summary": {
+    "en": "Florence-2-base local vision (image description + VQA) over stdio or HTTP.",
+    "zh": "Florence-2-base 本地视觉理解（图像描述 + 视觉问答），支持 stdio 或 HTTP。"
+  },
+  "ports": [9090],
+  "status": "stable"
+}
