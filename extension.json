@@ -1,0 +1,12 @@
+{
+  "name": "docker-rapidocr",
+  "kind": "feature",
+  "type": "docker",
+  "branch": "feat/docker-rapidocr",
+  "summary": {
+    "en": "RapidOCR (ONNX) Docker deployment with an OpenAI-compatible protocol.",
+    "zh": "RapidOCR（ONNX）Docker 部署，提供 OpenAI 兼容协议。"
+  },
+  "ports": [8006],
+  "status": "stable"
+}
