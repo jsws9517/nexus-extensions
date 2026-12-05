@@ -1,90 +1,92 @@
 # nexus-extensions
 
-Nexus 的本地视觉扩展集合。所有实现都在本机推理，图片不出机器，并统一暴露 OpenAI 兼容接口，供 nexus-coder 或任意 OpenAI 客户端调用。
+> English | [中文](README_CN.md)
 
-当前覆盖两条本地视觉路线，可以同时部署：
+Nexus local-vision extensions. Everything runs in-process on the local machine: images never leave the host. Every implementation exposes an OpenAI-compatible interface so that nexus-coder or any OpenAI client can call it.
 
-- **OCR（文字识别）**：PaddleOCR / RapidOCR，快速、确定性强，适合截图取字、票据、表格。
-- **视觉理解（Florence-2）**：图像描述、视觉问答，并在问题包含 OCR 意图时路由到文字识别任务。
+Two local vision tracks are covered, and they can be deployed side by side:
 
-> 本仓库用分支承载实现：`main` 只放总览和发布物，每个 `feat/*` 分支把项目文件放在仓库根目录，可独立 clone、安装、运行，分支之间不合并。
+- **OCR**: PaddleOCR / RapidOCR — fast and deterministic; good for screenshots, receipts, and tables.
+- **Vision understanding (Florence-2)**: image description and visual question answering, routing to the text-recognition task when the question looks like an OCR request.
 
-## 能力与分支
+> The repository uses branches to carry implementations: `main` holds only the overview and release artifacts, while each `feat/*` branch puts the project files at the repository root and can be cloned, installed, and run independently. Branches are never merged into each other.
 
-| 能力 | 实现 | 分支 | 形态 | 默认端口 |
+## Capabilities and branches
+
+| Capability | Implementation | Branch | Form | Default port |
 | --- | --- | --- | --- | --- |
-| OCR | PaddleOCR | `main`（`paddle-ocr.exe`） | Windows 可执行文件 | 8005 |
-| OCR | RapidOCR（ONNX） | `feat/rapidocr-portable` | Windows 可执行文件 | 8005 |
+| OCR | PaddleOCR | `main` (`paddle-ocr.exe`) | Windows executable | 8005 |
+| OCR | RapidOCR (ONNX) | `feat/rapidocr-portable` | Windows executable | 8005 |
 | OCR | RapidOCR + FastAPI | `feat/rapidocr-fastapi` | Python venv | 8007 |
 | OCR | RapidOCR | `feat/docker-rapidocr` | Docker | 8006 |
 | OCR | PaddleOCR + FastAPI | `feat/fastapi-service` | Python venv | 8005 |
-| 视觉理解 + OCR | Florence-2-base（local-vision） | `feat/florence-http` | stdio / HTTP | 无 / 9090 |
+| Vision + OCR | Florence-2-base (local-vision) | `feat/florence-http` | stdio / HTTP | none / 9090 |
 
-端口是该分支 README 的默认值，均可通过参数覆盖。OCR 与视觉理解互不冲突，可以同时跑：例如 OCR 用 8007、Florence-2 用 9090，由 nexus-coder 的 `visionMode` / provider 决定调用哪一个。
+Ports are the defaults documented by each branch and can be overridden. OCR and vision understanding do not conflict and can run at the same time: for example OCR on 8007 and Florence-2 on 9090, with nexus-coder's `visionMode` / provider deciding which one is used.
 
-## 获取与运行
+## Getting and running
 
 ```bash
-# 例：获取视觉理解分支
+# Example: get the vision branch
 git clone -b feat/florence-http https://github.com/jsws9517/nexus-extensions.git local-vision
 cd local-vision
 
-# 例：获取 OCR 分支
+# Example: get an OCR branch
 git clone -b feat/rapidocr-fastapi https://github.com/jsws9517/nexus-extensions.git rapidocr
 ```
 
-已有仓库：
+Existing repository:
 
 ```bash
 git fetch origin
 git switch feat/florence-http
 ```
 
-每个分支的依赖、启动参数和 API 细节以该分支根目录的 `README.md` 为准。
+Dependencies, startup parameters, and API details for each branch are documented in that branch's root `README.md`.
 
-## 视觉理解：Florence-2 本地部署（`feat/florence-http`）
+## Vision: local Florence-2 deployment (`feat/florence-http`)
 
-### 两种运行时
+### Two runtimes
 
-| 运行时 | 传输 | 模型来源 | 谁启动 | 端口 |
+| Runtime | Transport | Model source | Started by | Port |
 | --- | --- | --- | --- | --- |
-| `legacy`（默认） | stdio JSON lines | 用户级 HuggingFace 缓存 | nexus-coder 自动 spawn | 无 |
-| `modern` | HTTP | 显式 `LOCAL_VISION_MODEL_DIR` | 用户或守护进程 | 9090 |
+| `legacy` (default) | stdio JSON lines | user-level HuggingFace cache | spawned by nexus-coder | none |
+| `modern` | HTTP | explicit `LOCAL_VISION_MODEL_DIR` | user or supervisor | 9090 |
 
-### 安装
+### Install
 
 ```powershell
-# 全新部署（默认 %USERPROFILE%\.nexus\local-vision，HF 缓存，不占端口）
+# Fresh deployment (defaults to %USERPROFILE%\.nexus\local-vision, HF cache, no port)
 .\scripts\install-nexus.ps1 -Runtime legacy
 
-# 就地迁移，复用已有 .venv 与 HF 缓存
+# In-place migration reusing the existing .venv and HF cache
 .\scripts\install-nexus.ps1 -Runtime legacy -Home D:\local-vision
 
-# 现代 HTTP：必须指定完整模型目录
+# Modern HTTP: the full model directory is required
 .\scripts\install-nexus.ps1 -Runtime modern -ModelDir D:\local-vision\models\Florence-2-base
 ```
 
-可选参数：
+Optional arguments:
 
-- `-DryRun` 只打印解析结果和将写入的环境变量，不改动任何东西；
-- `-SkipSetup` 跳过依赖安装和模型准备；
-- `-Uninstall` 删除 User 级 `LOCAL_VISION_*`（部署文件保留）；
-- `-Mirror hf-mirror.com` 使用 HuggingFace 镜像；
-- `-PypiMirror <url>` 指定 PyPI 镜像。
+- `-DryRun` prints the resolved values and the environment variables it would write, changing nothing;
+- `-SkipSetup` skips dependency installation and model preparation;
+- `-Uninstall` removes the User-scope `LOCAL_VISION_*` variables (deployment files are kept);
+- `-Mirror hf-mirror.com` uses the HuggingFace mirror;
+- `-PypiMirror <url>` selects a PyPI mirror.
 
-安装器会解析 runtime / home，复制部署文件（源目录与目标不同时），创建或复用 `<Home>\.venv`，按需安装依赖，复用或下载 Florence-2，最后写入 User 环境变量。
+The installer resolves the runtime and home, copies the deployment files (when source and target differ), creates or reuses `<Home>\.venv`, installs dependencies as needed, reuses or downloads Florence-2, and finally writes the User environment variables.
 
-### 启动与调用
+### Starting and calling
 
-`legacy` 由 nexus-coder 启动，不监听端口，协议是每行一个 JSON：
+`legacy` is started by nexus-coder, binds no port, and speaks one JSON object per line:
 
 ```json
 {"event":"ready","runtime":"legacy","modelLayout":"cache","modelSource":"microsoft/Florence-2-base"}
-{"id":1,"image":"<base64>","question":"识别图片里的文字"}
+{"id":1,"image":"<base64>","question":"Extract the text in the image"}
 {"id":1,"content":"..."}
 ```
 
-`modern` 手动启动：
+`modern` is started manually:
 
 ```powershell
 .\scripts\start.ps1 -Home D:\local-vision -ModelDir D:\local-vision\models\Florence-2-base -Port 9090
@@ -92,35 +94,35 @@ git switch feat/florence-http
 
 ```bash
 curl http://127.0.0.1:9090/health
-curl -X POST http://127.0.0.1:9090/analyze -H "Content-Type: application/json" -d "{\"image\":\"<base64>\",\"question\":\"描述这张图\"}"
-curl -X POST http://127.0.0.1:9090/v1/chat/completions -H "Content-Type: application/json" -d "{\"model\":\"florence-2\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"描述这张图\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,<base64>\"}}]}]}"
+curl -X POST http://127.0.0.1:9090/analyze -H "Content-Type: application/json" -d "{\"image\":\"<base64>\",\"question\":\"Describe this image\"}"
+curl -X POST http://127.0.0.1:9090/v1/chat/completions -H "Content-Type: application/json" -d "{\"model\":\"florence\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Describe this image\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,<base64>\"}}]}]}"
 ```
 
-`/analyze` 返回 `{"content": "..."}`；`/v1/chat/completions` 兼容 OpenAI 客户端；`/health` 返回 `runtime`、`modelLayout`、`modelSource`。
+`/analyze` returns `{"content": "..."}`; `/v1/chat/completions` is compatible with OpenAI clients; `/health` returns `runtime`, `modelLayout`, and `modelSource`.
 
-### 环境变量
+### Environment variables
 
-| 变量 | 说明 |
+| Variable | Description |
 | --- | --- |
-| `LOCAL_VISION_RUNTIME` | `legacy`（默认）或 `modern` |
-| `LOCAL_VISION_HOME` | 部署根目录，默认 `%USERPROFILE%\.nexus\local-vision` |
-| `LOCAL_VISION_PYTHON` | venv 解释器 |
-| `LOCAL_VISION_MODEL_DIR` | `modern` 的完整 Florence-2 目录 |
-| `LOCAL_VISION_STDIO` / `LOCAL_VISION_SERVER` | 入口覆盖 |
+| `LOCAL_VISION_RUNTIME` | `legacy` (default) or `modern` |
+| `LOCAL_VISION_HOME` | deployment root, default `%USERPROFILE%\.nexus\local-vision` |
+| `LOCAL_VISION_PYTHON` | venv interpreter |
+| `LOCAL_VISION_MODEL_DIR` | full Florence-2 directory for `modern` |
+| `LOCAL_VISION_STDIO` / `LOCAL_VISION_SERVER` | entry-point overrides |
 
-旧的 `LLMA_VISION_PYTHON` / `LLMA_VISION_SERVER` 在 `legacy` 下仍读取一个版本并打印弃用提示；`modern` 完全不使用它们。
+The legacy `LLMA_VISION_PYTHON` / `LLMA_VISION_SERVER` are still read once under `legacy` with a deprecation warning; `modern` ignores them entirely.
 
-### 模型来源
+### Model source
 
-- `legacy`：`microsoft/Florence-2-base` 的用户级 HF 缓存，离线可加载。
-- `modern`：显式目录（默认 `<Home>\models\Florence-2-base`）。准备顺序为“目录已完整 → HF 缓存复制 → `--reuse` 目录 → 联网下载”，不会回退到缓存路径。
+- `legacy`: the user-level HF cache for `microsoft/Florence-2-base`, loadable offline.
+- `modern`: an explicit directory (default `<Home>\models\Florence-2-base`). Preparation order is "directory already complete → copy from HF cache → `--reuse` directory → network download"; it never falls back to the cache path.
 
-## OCR 本地部署
+## Local OCR deployment
 
-OCR 分支都提供 OpenAI 兼容接口（`/v1/chat/completions`、`/v1/models`、`/healthz`；FastAPI 分支另有 `/v1/ocr`）：
+Every OCR branch exposes OpenAI-compatible endpoints (`/v1/chat/completions`, `/v1/models`, `/healthz`; the FastAPI branch also provides `/v1/ocr`):
 
 ```bash
-# RapidOCR + FastAPI（venv 直跑，默认 8007）
+# RapidOCR + FastAPI (runs directly in a venv, default 8007)
 git clone -b feat/rapidocr-fastapi https://github.com/jsws9517/nexus-extensions.git rapidocr
 cd rapidocr
 python -m venv .venv
@@ -133,23 +135,23 @@ python ocr_service.py --port 8007
 curl http://127.0.0.1:8007/healthz
 ```
 
-其他形态：
+Other forms:
 
-- `feat/rapidocr-portable` / `main`：独立 exe，免 Python 环境；
-- `feat/docker-rapidocr`：Docker 部署；
-- `feat/fastapi-service`：PaddleOCR + FastAPI。
+- `feat/rapidocr-portable` / `main`: standalone exe, no Python environment required;
+- `feat/docker-rapidocr`: Docker deployment;
+- `feat/fastapi-service`: PaddleOCR + FastAPI.
 
-## 与 nexus-coder 集成
+## Integration with nexus-coder
 
 ```bash
 nexus config media vision mode set local-only
 nexus config media vision list
 ```
 
-`setup-vision.ps1` 会转发到 local-vision 的安装器：`legacy` 下 nexus-coder 直接 spawn stdio 子进程；`modern` 下只探测 `/health` 并接管，不负责启动或停止服务。安装或切换运行时后需要重启终端和 nexus-coder。
+`setup-vision.ps1` forwards to the local-vision installer. Under `legacy`, nexus-coder spawns the stdio subprocess directly; under `modern`, it only probes `/health` and attaches, and never starts or stops the service. Restart the terminal and nexus-coder after installing or switching runtimes.
 
-## 分支约定
+## Branch conventions
 
-- `main`：总览、发布物（如 `paddle-ocr.exe`），不放某一实现的源码；
-- `feat/*`：一个分支一套实现，根目录即项目根，自带 README；
-- 分支之间不合并，按需单独 clone。
+- `main`: overview and release artifacts (such as `paddle-ocr.exe`); no single implementation's source;
+- `feat/*`: one implementation per branch, root directory is the project root, with its own README;
+- branches are never merged; clone the one you need.
