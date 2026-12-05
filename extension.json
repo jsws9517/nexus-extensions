@@ -1,0 +1,13 @@
+{
+  "name": "rapidocr-fastapi",
+  "kind": "feature",
+  "type": "service",
+  "branch": "feat/rapidocr-fastapi",
+  "summary": {
+    "en": "RapidOCR + FastAPI OCR service running from a local Python venv.",
+    "zh": "RapidOCR + FastAPI OCR 服务，在本地 Python venv 中直接运行。"
+  },
+  "entry": "ocr_service.py",
+  "ports": [8007],
+  "status": "stable"
+}
