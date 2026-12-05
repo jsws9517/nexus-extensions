@@ -19,6 +19,7 @@ param(
   [string]$PypiMirror = '',
   [switch]$NonInteractive,
   [switch]$RemoveLegacyVars,
+  [switch]$NoLink,
   [switch]$Uninstall,
   [switch]$SkipSetup,
   [switch]$NoDeploy,
@@ -298,13 +299,31 @@ if (-not $SkipSetup) {
   if (-not (Test-Path $setup)) { throw "setup.ps1 not found under $HomeDir or $sourceRoot" }
 
   function Invoke-Setup([string]$PythonOverride) {
-    $setupArgs = @('-Runtime', $Runtime, '-Home', $HomeDir)
-    if ($Runtime -eq 'modern') { $setupArgs += @('-ModelDir', $ModelDir) }
-    if ($PythonOverride) { $setupArgs += @('-Python', $PythonOverride) }
-    if ($Mirror) { $setupArgs += @('-Mirror', $Mirror) }
-    if ($PypiMirror) { $setupArgs += @('-PypiMirror', $PypiMirror) }
-    & $setup @setupArgs
-    return $LASTEXITCODE
+    # Named parameters must be splatted from a hashtable. An array of
+    # '-Runtime', $Runtime, ... binds positionally to setup.ps1, so $Runtime
+    # would become the literal '-Runtime', $HomeDir would become 'modern', and
+    # the next value would be executed as a command.
+    $setupParams = @{
+      Runtime = $Runtime
+      HomeDir = $HomeDir
+    }
+    if ($Runtime -eq 'modern') {
+      $setupParams['ModelDir'] = $ModelDir
+      # Modern links the model dir to the HF cache by default (single copy);
+      # -NoLink restores the old copy-or-download behaviour.
+      if (-not $NoLink) { $setupParams['Link'] = $true }
+    }
+    if ($PythonOverride) { $setupParams['Python'] = $PythonOverride }
+    if ($Mirror) { $setupParams['Mirror'] = $Mirror }
+    if ($PypiMirror) { $setupParams['PypiMirror'] = $PypiMirror }
+
+    # Stream the child output to the terminal instead of letting it flow into
+    # the function's return value: otherwise $exitCode becomes an array of log
+    # lines (never equal to 0), which makes the caller take the failure branch
+    # and pop an interactive file dialog that silently hangs when unattended.
+    & $setup @setupParams | Out-Host
+    if ($null -eq $LASTEXITCODE) { return 0 }
+    return [int]$LASTEXITCODE
   }
 
   $exitCode = 1

@@ -7,12 +7,15 @@ r"""Prepare the Florence-2 snapshot for the selected runtime.
     Materialise a self-contained snapshot under an explicit directory. Before
     downloading, reuse an already-complete directory (the current checkout, an
     existing deployment, or the HF cache) so switching runtimes never forces a
-    re-download.
+    re-download. With ``--link`` a complete HF-cache snapshot is linked (a
+    Windows junction, a symlink elsewhere) instead of copied, so the cache
+    remains the single copy of the weights.
 
 Usage:
   .\.venv\Scripts\python.exe scripts\fetch_model.py
   .\.venv\Scripts\python.exe scripts\fetch_model.py --runtime modern --dest <dir>
   .\.venv\Scripts\python.exe scripts\fetch_model.py --runtime modern --dest <dir> --from-cache
+  .\.venv\Scripts\python.exe scripts\fetch_model.py --runtime modern --dest <dir> --link
   .\.venv\Scripts\python.exe scripts\fetch_model.py --runtime modern --dest <dir> --reuse D:\old\Florence-2-base
 """
 
@@ -54,6 +57,45 @@ def _copy_snapshot(source: str, dest: str) -> None:
     os.makedirs(dest, exist_ok=True)
     shutil.copytree(source, dest, dirs_exist_ok=True)
     _check_complete(dest, "Copy the missing files from a complete snapshot.")
+
+
+def _link_snapshot(source: str, dest: str) -> None:
+    """Point ``dest`` at an existing complete snapshot instead of copying it.
+
+    The HuggingFace cache stays the single copy of the weights: on Windows the
+    destination becomes a junction (``mklink /J``, no admin required), on other
+    platforms a directory symlink. A non-empty real directory is never touched
+    so an in-progress download is safe.
+    """
+    import subprocess
+
+    source = os.path.realpath(source)
+    dest = os.path.abspath(dest)
+    if os.path.abspath(source) == dest:
+        print(f"Already present: {dest}", flush=True)
+        return
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    if os.path.islink(dest):
+        os.unlink(dest)
+    elif os.path.isdir(dest):
+        if os.listdir(dest):
+            raise RuntimeError(
+                f"Refusing to link over a non-empty directory: {dest}. "
+                "Remove it or point --dest elsewhere."
+            )
+        os.rmdir(dest)
+    elif os.path.exists(dest):
+        os.remove(dest)
+
+    if os.name == "nt":
+        subprocess.check_call(["cmd", "/c", "mklink", "/J", dest, source])
+    else:
+        os.symlink(source, dest, target_is_directory=True)
+    print(
+        f"Linked {dest}\n      -> {source} "
+        "(no network; single copy kept in the cache)",
+        flush=True,
+    )
 
 
 def _cached_snapshot(model_id: str) -> str | None:
@@ -98,6 +140,7 @@ def _prepare_modern(
     dest: str,
     from_cache: bool,
     reuse_dirs: list[str],
+    link: bool,
 ) -> None:
     dest = os.path.abspath(dest)
     if _complete(dest):
@@ -113,6 +156,14 @@ def _prepare_modern(
             )
         _copy_snapshot(cached, dest)
         return
+
+    if link:
+        cached = _cached_snapshot(model_id)
+        if cached:
+            _link_snapshot(cached, dest)
+            return
+        # No cache yet: fall through so the weights are still obtained (via a
+        # reuse dir or a download), but --link never forces a re-download.
 
     for candidate in reuse_dirs:
         candidate = os.path.abspath(candidate)
@@ -153,6 +204,13 @@ def main() -> int:
         help="copy an already-complete HF cache; never download",
     )
     parser.add_argument(
+        "--link",
+        action="store_true",
+        help="link --dest to a complete HF-cache snapshot (Windows junction / "
+        "directory symlink) instead of copying the weights; the cache stays the "
+        "single copy. Falls back to download when no cache snapshot exists.",
+    )
+    parser.add_argument(
         "--reuse",
         action="append",
         default=[],
@@ -172,7 +230,7 @@ def main() -> int:
         return 0
 
     reuse = [DEFAULT_DEST] + list(args.reuse)
-    _prepare_modern(args.model, args.dest, args.from_cache, reuse)
+    _prepare_modern(args.model, args.dest, args.from_cache, reuse, args.link)
     print(f"Done. Start the modern service with:\n  python src/local_vision_server.py --runtime modern --model-dir {os.path.abspath(args.dest)}")
     return 0
 

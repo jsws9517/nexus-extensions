@@ -15,7 +15,8 @@ param(
   [string]$Mirror = '',
   [string]$PypiMirror = '',
   [switch]$SkipDeps,
-  [switch]$SkipModel
+  [switch]$SkipModel,
+  [switch]$Link
 )
 
 $ErrorActionPreference = 'Stop'
@@ -112,6 +113,7 @@ if (-not $SkipModel) {
   if ($Runtime -eq 'modern') {
     if (-not $ModelDir) { $ModelDir = Join-Path $HomeDir 'models\Florence-2-base' }
     $fetchArgs += @('--dest', $ModelDir)
+    if ($Link) { $fetchArgs += '--link' }
   }
   & $venvPython @fetchArgs
   if ($LASTEXITCODE -ne 0) { throw "Model preparation failed" }
