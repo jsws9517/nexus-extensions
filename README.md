@@ -1,5 +1,7 @@
 # PaddleOCR Standalone — Docker 容器版
 
+> [English](#english) | 中文
+
 基于 **RapidOCR (ONNX)** 的独立 OCR 容器，**不依赖 PaddlePaddle 框架**（纯 ONNX Runtime 推理）。
 内置 PaddleOCR 模型，随依赖包自动命中，**离线可用、不联网下载**。
 
@@ -136,4 +138,149 @@ curl -s http://127.0.0.1:8006/v1/chat/completions \
     ├── Dockerfile                    # RapidOCR ONNX 镜像构建
     ├── docker-compose.yml            # 编排（默认 8006 + 健康检查）
     └── README.md                     # 详细部署文档
+```
+---
+
+# English
+
+# PaddleOCR Standalone — Docker container
+
+A standalone OCR container built on **RapidOCR (ONNX)**. It does **not** depend on the PaddlePaddle framework (pure ONNX Runtime inference).
+The PaddleOCR models are bundled and resolved from the dependency package — **offline-ready, no network download at runtime**.
+
+> This README covers the **Docker deployment line only**. For detailed API docs, request examples and troubleshooting, see [`docker/rapidocr/README.md`](docker/rapidocr/README.md).
+
+## Image and compose
+
+- Image build: `docker/rapidocr/Dockerfile`
+- Compose: `docker/rapidocr/docker-compose.yml` (default port **8006**, with a health check)
+- Entrypoint: `entrypoint-rapidocr.sh` (adapts to `RAPID_PORT` / `RAPID_HOST`)
+- Build-context ignore file: `.dockerignore` at the repository root
+- Docker-only dependencies: `requirements-rapidocr-docker.txt` (pins `onnxruntime` + `rapidocr`)
+
+## Quick start
+
+```bash
+# Run from the repository root (build context = repo root, .dockerignore applies)
+docker compose -f docker/rapidocr/docker-compose.yml up -d --build
+
+# Rebuild the image only (needed when app code / Dockerfile changes; for port-only edits use up -d)
+docker compose -f docker/rapidocr/docker-compose.yml build
+
+# Custom port
+RAPID_PORT=9001 docker compose -f docker/rapidocr/docker-compose.yml up -d
+```
+
+### Build-time environment variables
+
+> **`COMPOSE_DOCKER_CLI_BUILD=1 DOCKER_BUILDKIT=0` are not required.**
+> Compose v2 builds with BuildKit by default; normally `... up -d --build` / `... build` is enough.
+> **Only if `docker compose build` reports version incompatibilities (e.g. `BuildKit is required`, `no such constraint`)**, prepend those two variables to use the legacy CLI builder:
+>
+> ```bash
+> COMPOSE_DOCKER_CLI_BUILD=1 DOCKER_BUILDKIT=0 \
+>   docker compose -f docker/rapidocr/docker-compose.yml build
+> ```
+
+### Build-time mirror (pip index)
+
+The pip install inside the Dockerfile **defaults to the Aliyun mirror** (`-i https://mirrors.aliyun.com/pypi/simple/`, hard-coded in the `RUN pip install` line, effective automatically at build time — **no extra arguments needed**).
+
+- **Defaults are enough**: on networks in China the Aliyun mirror guarantees build speed; just run `build`.
+- **To switch mirrors / temporarily use the official index**: change the `-i` URL on the `pip install` line in the Dockerfile and rebuild; or inject `--build-arg PIP_INDEX_URL=...` explicitly (the Dockerfile must declare `ARG PIP_INDEX_URL`, which it currently does not — add it first).
+- **Note on `--build-arg`**: `--build-arg` is for `docker build`; with compose use `build.args` (see the `build` section of `docker-compose.yml`). The CLI form `docker build --build-arg K=V` requires building the image tag manually.
+
+## Runtime test sample (real OCR round trip)
+
+After a successful build, `up`, and a green `healthz`, verify real inference end to end with the following (write the base64 of a large image to a file to stay under shell ARG_MAX):
+
+```bash
+# 1. Confirm the container is healthy and probe liveness
+curl http://127.0.0.1:8006/healthz
+# Expected: {"status":"ok","model":"rapidocr-lite",...,"engine":"RapidOCR",...}
+
+# 2. Real OCR (image at /sf_linux/test.jpg; write B64 into a temp JSON file via heredoc, then use -d @file to stay under ARG_MAX)
+cd /sf_linux
+B64=$(base64 -w0 test.jpg)   # note: $(base64 ...), not $9base64
+cat > /tmp/ocr_req.json <<EOF
+{"model":"rapidocr-lite","messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,${B64}"}},{"type":"text","text":"识别图中文字"}]}]}
+EOF
+curl -s -X POST http://127.0.0.1:8006/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d @/tmp/ocr_req.json
+```
+
+**Expected response** (real OCR output, not a 500, not empty):
+
+```json
+{
+  "choices":[{"index":0,"message":{"role":"assistant",
+    "content":"8:30\n详情\n公司名称\nCompany\n...\n端午物资兑换链接"},
+    "finish_reason":"stop"}],
+  "metadata":{"engine":"RapidOCR","mode":"CPU","processing_time_ms":3147,"texts_count":21}
+}
+```
+
+If `choices[0].message.content` contains recognized text and `finish_reason` is `stop`, **the whole chain works** (build → container → healthz OK → real ONNX inference + response parsing).
+
+## Troubleshooting (four pitfalls actually hit on this line)
+
+| Symptom | Root cause | Fix |
+|---|---|---|
+| Container keeps `Restarting`, log shows `ImportError: libGL.so.1 not found` / `cv2` import crash | `opencv-python-headless` collides with system cv2 leftovers / non-headless `.so` files | `force-reinstall opencv-python-headless` + remove leftovers + build-time self-check (commit `922fd5e`) |
+| Build is extremely slow / `pip install` hangs | Official PyPI is slow on networks in China | Point pip at the Aliyun mirror (`-i mirrors.aliyun.com`, hard-coded in the Dockerfile, commit `8618251`) |
+| `curl -d "..."` fails with "argument list too long" (ARG_MAX) | Large base64 payload in curl argv exceeds `ARG_MAX` (~2 MB) | Write a temp JSON file first, then `curl -d @file` (file instead of argv) |
+| `/v1/chat/completions` returns `Internal Server Error`, log shows `ValueError: too many values to unpack (expected 2)` | RapidOCR 2.x returns a 3-tuple `[box, text, conf]`; old code unpacked 2 | Version-tolerant unpacking (commit `7495365`) |
+
+**General troubleshooting checklist**:
+
+1. Container repeatedly `Restarting` → `sudo docker logs rapidocr-mobile 2>&1 | tail -40` and read the last traceback line (distinguish an import crash from an inference crash).
+2. `healthz` is green but `/v1/...` returns 500 → **health only checks liveness, it does not run inference**, so a 500 is always an inference-path crash; look at the `File "...app_rapidocr.py", line N` line in the log.
+3. Suspicious request body → `head -c 80 /tmp/ocr_req.json` and check whether the text after `base64,` is empty (an unexpanded B64 means a wrong path / `base64` did not run; it is not the container's 500).
+4. Typing `B64=$9base64` instead of `B64=$(base64 -w0 ...)` produces `-w0: command not found` — make sure it is `$(base64 ...)`, not `$9base64`.
+
+## API (OpenAI-compatible)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/healthz` | Health check |
+| GET | `/v1/models` | List models (`paddle-ocr`) |
+| POST | `/v1/chat/completions` | OpenAI protocol: base64 `image_url` inside messages (Bearer key required) |
+
+Request example (image as a base64 data URI):
+
+```bash
+curl -s http://127.0.0.1:8006/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer ***" \
+  -d '{
+    "model": "paddle-ocr",
+    "messages": [
+      {"role": "user",
+       "content": [
+         {"type": "text", "text": "识别图片文字"},
+         {"type": "image_url",
+          "image_url": {"url": "data:image/png;base64,<BASE64>"}}
+       ]
+      }
+    ]
+  }'
+```
+
+## Layout (Docker line)
+
+```
+.
+├── app.py                            # FastAPI entrypoint (OpenAI-compatible protocol)
+├── app_rapidocr.py                   # Same as above (RapidOCR ONNX version, shared by docker/exe)
+├── ocr.py                            # Pure OCR functions (no web layer; importable from other scripts)
+├── upload.py                         # Upload helper
+├── entrypoint-rapidocr.sh            # Docker container entrypoint
+├── requirements.txt                  # Web stack dependencies
+├── requirements-rapidocr-docker.txt  # Docker-only dependencies
+├── .dockerignore                     # Docker build-context ignore list
+└── docker/rapidocr/
+    ├── Dockerfile                    # RapidOCR ONNX image build
+    ├── docker-compose.yml            # Compose (default 8006 + health check)
+    └── README.md                     # Detailed deployment guide
 ```
