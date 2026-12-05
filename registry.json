@@ -1,0 +1,81 @@
+{
+  "repository": "https://github.com/jsws9517/nexus-extensions",
+  "updated": "2026-12-05",
+  "extensions": [
+    {
+      "name": "paddle-ocr",
+      "kind": "feature",
+      "type": "executable",
+      "branch": "main",
+      "summary": {
+        "en": "PaddleOCR standalone Windows executable with an OpenAI-compatible OCR API.",
+        "zh": "PaddleOCR 独立 Windows 可执行文件，提供 OpenAI 兼容 OCR 接口。"
+      },
+      "entry": "paddle-ocr.exe",
+      "ports": [8005],
+      "status": "stable"
+    },
+    {
+      "name": "rapidocr-portable",
+      "kind": "feature",
+      "type": "executable",
+      "branch": "feat/rapidocr-portable",
+      "summary": {
+        "en": "RapidOCR (ONNX) standalone Windows executable, no Python environment required.",
+        "zh": "RapidOCR（ONNX）独立 Windows 可执行文件，无需 Python 环境。"
+      },
+      "ports": [8005],
+      "status": "stable"
+    },
+    {
+      "name": "rapidocr-fastapi",
+      "kind": "feature",
+      "type": "service",
+      "branch": "feat/rapidocr-fastapi",
+      "summary": {
+        "en": "RapidOCR + FastAPI OCR service running from a local Python venv.",
+        "zh": "RapidOCR + FastAPI OCR 服务，在本地 Python venv 中直接运行。"
+      },
+      "entry": "ocr_service.py",
+      "ports": [8007],
+      "status": "stable"
+    },
+    {
+      "name": "docker-rapidocr",
+      "kind": "feature",
+      "type": "docker",
+      "branch": "feat/docker-rapidocr",
+      "summary": {
+        "en": "RapidOCR (ONNX) Docker deployment with an OpenAI-compatible protocol.",
+        "zh": "RapidOCR（ONNX）Docker 部署，提供 OpenAI 兼容协议。"
+      },
+      "ports": [8006],
+      "status": "stable"
+    },
+    {
+      "name": "fastapi-service",
+      "kind": "feature",
+      "type": "service",
+      "branch": "feat/fastapi-service",
+      "summary": {
+        "en": "Early PaddleOCR/RapidOCR + FastAPI prototype; prefer feat/rapidocr-fastapi.",
+        "zh": "早期 PaddleOCR/RapidOCR + FastAPI 原型，建议改用 feat/rapidocr-fastapi。"
+      },
+      "entry": "app.py",
+      "ports": [8004],
+      "status": "prototype"
+    },
+    {
+      "name": "florence-http",
+      "kind": "feature",
+      "type": "service",
+      "branch": "feat/florence-http",
+      "summary": {
+        "en": "Florence-2-base local vision (image description + VQA) over stdio or HTTP.",
+        "zh": "Florence-2-base 本地视觉理解（图像描述 + 视觉问答），支持 stdio 或 HTTP。"
+      },
+      "ports": [9090],
+      "status": "stable"
+    }
+  ]
+}

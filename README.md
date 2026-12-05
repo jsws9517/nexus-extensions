@@ -2,27 +2,47 @@
 
 > English | [中文](README_CN.md)
 
-Nexus local-vision extensions. Everything runs in-process on the local machine: images never leave the host. Every implementation exposes an OpenAI-compatible interface so that nexus-coder or any OpenAI client can call it.
+The single publishing hub for **all Nexus plugins and third-party feature support**. Everything is distributed per branch: `main` carries the catalog and release artifacts, and each extension lives on its own independent branch.
 
-Two local vision tracks are covered, and they can be deployed side by side:
+- **Nexus plugins** — `plugin/<name>`: native tool, skill, and automation packages installed under `~/.nexus/native/plugins/<name>`. Generate one with `nexus plugin new`.
+- **Third-party feature support** — `feat/<name>`: OCR, vision, local services, Windows executables, Docker images, and other third-party runtimes that Nexus integrates with.
 
-- **OCR**: PaddleOCR / RapidOCR — fast and deterministic; good for screenshots, receipts, and tables.
-- **Vision understanding (Florence-2)**: image description and visual question answering, routing to the text-recognition task when the question looks like an OCR request.
+Each branch is self-contained: its root directory is the package root, it ships its own `README.md`, and it can be cloned, installed, and run without any other branch. Branches are never merged into one another.
 
-> The repository uses branches to carry implementations: `main` holds only the overview and release artifacts, while each `feat/*` branch puts the project files at the repository root and can be cloned, installed, and run independently. Branches are never merged into each other.
+## Catalog
 
-## Capabilities and branches
+[`registry.json`](registry.json) is the machine-readable, authoritative index. Published feature support:
 
-| Capability | Implementation | Branch | Form | Default port |
-| --- | --- | --- | --- | --- |
-| OCR | PaddleOCR | `main` (`paddle-ocr.exe`) | Windows executable | 8005 |
-| OCR | RapidOCR (ONNX) | `feat/rapidocr-portable` | Windows executable | 8005 |
-| OCR | RapidOCR + FastAPI | `feat/rapidocr-fastapi` | Python venv | 8007 |
-| OCR | RapidOCR | `feat/docker-rapidocr` | Docker | 8006 |
-| OCR | PaddleOCR/RapidOCR + FastAPI (early prototype) | `feat/fastapi-service` | Python venv | 8004 (example) |
-| Vision + OCR | Florence-2-base (local-vision) | `feat/florence-http` | stdio / HTTP | none / 9090 |
+| Extension | Kind | Branch | Form | Default port | Status |
+| --- | --- | --- | --- | --- | --- |
+| PaddleOCR | feature | `main` (`paddle-ocr.exe`) | Windows executable | 8005 | stable |
+| RapidOCR (ONNX) | feature | `feat/rapidocr-portable` | Windows executable | 8005 | stable |
+| RapidOCR + FastAPI | feature | `feat/rapidocr-fastapi` | Python venv | 8007 | stable |
+| RapidOCR | feature | `feat/docker-rapidocr` | Docker | 8006 | stable |
+| PaddleOCR/RapidOCR + FastAPI | feature | `feat/fastapi-service` | Python venv | 8004 (example) | prototype |
+| Florence-2-base (local-vision) | feature | `feat/florence-http` | stdio / HTTP | none / 9090 | stable |
+
+No `plugin/*` branch is published yet. That is the next slot to fill.
 
 Ports are the defaults documented by each branch and can be overridden. OCR and vision understanding do not conflict and can run at the same time: for example OCR on 8007 and Florence-2 on 9090, with nexus-coder's `visionMode` / provider deciding which one is used.
+
+## Publishing
+
+All new plugins and third-party feature support are published through this repository:
+
+```powershell
+# Plugin: tool / skill / automation package
+pwsh .\scripts\publish.ps1 -Name my-tool -Kind plugin -Source D:\build\my-tool `
+  -Type tool -Summary "Short description" -SummaryZh "简短说明"
+
+# Feature support: service / executable / Docker / library
+pwsh .\scripts\publish.ps1 -Name my-service -Kind feature -Source D:\build\my-service `
+  -Type service -Ports 8010 -Summary "Short description" -SummaryZh "简短说明"
+```
+
+The script creates or updates the `plugin/<name>` / `feat/<name>` branch, mirrors the package with common build artifacts excluded, adds LFS rules for binaries, generates `extension.json` when missing, and pushes it. After publishing, add the printed entry to `registry.json` on `main`. Full rules, package layouts, and schemas are in [docs/PUBLISHING.md](docs/PUBLISHING.md).
+
+Use `-Update` to republish an existing branch; without it the script refuses to overwrite. Use `-DryRun` to preview and `-NoPush` to keep the branch local.
 
 ## Getting and running
 
@@ -44,7 +64,9 @@ git switch feat/florence-http
 
 Dependencies, startup parameters, and API details for each branch are documented in that branch's root `README.md`.
 
-## Vision: local Florence-2 deployment (`feat/florence-http`)
+## Reference feature: local vision (OCR + Florence-2)
+
+This was the first published feature line and remains the reference for how a `feat/*` branch is shaped.
 
 ### Two runtimes
 
@@ -152,6 +174,9 @@ nexus config media vision list
 
 ## Branch conventions
 
-- `main`: overview and release artifacts (such as `paddle-ocr.exe`); no single implementation's source;
-- `feat/*`: one implementation per branch, root directory is the project root, with its own README;
+- `main`: hub overview, [`registry.json`](registry.json), and release artifacts (such as `paddle-ocr.exe`); no single implementation's source;
+- `plugin/<name>`: one Nexus plugin package; root directory is the package root, with its own `README.md` and `extension.json`;
+- `feat/<name>`: one third-party feature implementation; root directory is the package root, with its own `README.md` and `extension.json`;
 - branches are never merged; clone the one you need.
+
+Publishing rules and the full package layout: [docs/PUBLISHING.md](docs/PUBLISHING.md) · [中文](docs/PUBLISHING_CN.md).

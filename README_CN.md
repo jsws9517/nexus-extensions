@@ -2,27 +2,47 @@
 
 > 中文 | [English](README.md)
 
-Nexus 的本地视觉扩展集合。所有实现都在本机推理，图片不出机器，并统一暴露 OpenAI 兼容接口，供 nexus-coder 或任意 OpenAI 客户端调用。
+Nexus 的**所有插件与三方 feat 支持**统一在此发布。所有扩展按分支分发：`main` 只放目录和发布物，每个扩展独占一条独立分支。
 
-当前覆盖两条本地视觉路线，可以同时部署：
+- **Nexus 插件** — `plugin/<name>`：原生 tool、skill、automation 包，安装到 `~/.nexus/native/plugins/<name>`，用 `nexus plugin new` 生成。
+- **三方 feat 支持** — `feat/<name>`：OCR、视觉理解、本地服务、Windows 可执行文件、Docker 镜像等 Nexus 集成的三方运行时。
 
-- **OCR（文字识别）**：PaddleOCR / RapidOCR，快速、确定性强，适合截图取字、票据、表格。
-- **视觉理解（Florence-2）**：图像描述、视觉问答，并在问题包含 OCR 意图时路由到文字识别任务。
+每个分支都是自包含的：分支根目录就是包根目录，自带 `README.md`，可以单独 clone、安装、运行，不依赖其他分支。分支之间不合并。
 
-> 本仓库用分支承载实现：`main` 只放总览和发布物，每个 `feat/*` 分支把项目文件放在仓库根目录，可独立 clone、安装、运行，分支之间不合并。
+## 目录
 
-## 能力与分支
+[`registry.json`](registry.json) 是机器可读的权威索引。已发布的三方 feat 支持：
 
-| 能力 | 实现 | 分支 | 形态 | 默认端口 |
-| --- | --- | --- | --- | --- |
-| OCR | PaddleOCR | `main`（`paddle-ocr.exe`） | Windows 可执行文件 | 8005 |
-| OCR | RapidOCR（ONNX） | `feat/rapidocr-portable` | Windows 可执行文件 | 8005 |
-| OCR | RapidOCR + FastAPI | `feat/rapidocr-fastapi` | Python venv | 8007 |
-| OCR | RapidOCR | `feat/docker-rapidocr` | Docker | 8006 |
-| OCR | PaddleOCR/RapidOCR + FastAPI（早期原型） | `feat/fastapi-service` | Python venv | 8004（示例） |
-| 视觉理解 + OCR | Florence-2-base（local-vision） | `feat/florence-http` | stdio / HTTP | 无 / 9090 |
+| 扩展 | 类型 | 分支 | 形态 | 默认端口 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| PaddleOCR | feature | `main`（`paddle-ocr.exe`） | Windows 可执行文件 | 8005 | stable |
+| RapidOCR（ONNX） | feature | `feat/rapidocr-portable` | Windows 可执行文件 | 8005 | stable |
+| RapidOCR + FastAPI | feature | `feat/rapidocr-fastapi` | Python venv | 8007 | stable |
+| RapidOCR | feature | `feat/docker-rapidocr` | Docker | 8006 | stable |
+| PaddleOCR/RapidOCR + FastAPI | feature | `feat/fastapi-service` | Python venv | 8004（示例） | prototype |
+| Florence-2-base（local-vision） | feature | `feat/florence-http` | stdio / HTTP | 无 / 9090 | stable |
+
+目前还没有 `plugin/*` 分支，这是下一个要补上的位置。
 
 端口是该分支 README 的默认值，均可通过参数覆盖。OCR 与视觉理解互不冲突，可以同时跑：例如 OCR 用 8007、Florence-2 用 9090，由 nexus-coder 的 `visionMode` / provider 决定调用哪一个。
+
+## 发布
+
+所有新插件与三方 feat 支持都通过本仓库发布：
+
+```powershell
+# 插件：tool / skill / automation 包
+pwsh .\scripts\publish.ps1 -Name my-tool -Kind plugin -Source D:\build\my-tool `
+  -Type tool -Summary "Short description" -SummaryZh "简短说明"
+
+# 三方 feat 支持：service / executable / Docker / library
+pwsh .\scripts\publish.ps1 -Name my-service -Kind feature -Source D:\build\my-service `
+  -Type service -Ports 8010 -Summary "Short description" -SummaryZh "简短说明"
+```
+
+脚本会新建或更新 `plugin/<name>` / `feat/<name>` 分支，镜像包内容并排除常见构建产物，为二进制追加 LFS 规则，缺失时生成 `extension.json`，最后推送。发布完成后，把脚本打印的条目加入 `main` 的 `registry.json`。完整规则、包结构和字段说明见 [docs/PUBLISHING_CN.md](docs/PUBLISHING_CN.md)。
+
+重新发布已有分支用 `-Update`；不加时脚本拒绝覆盖。用 `-DryRun` 预览，用 `-NoPush` 只保留本地分支。
 
 ## 获取与运行
 
@@ -44,7 +64,9 @@ git switch feat/florence-http
 
 每个分支的依赖、启动参数和 API 细节以该分支根目录的 `README.md` 为准。
 
-## 视觉理解：Florence-2 本地部署（`feat/florence-http`）
+## 参考 feat：本地视觉（OCR + Florence-2）
+
+这是最早发布的能力线，也是 `feat/*` 分支形态的参考样板。
 
 ### 两种运行时
 
@@ -117,7 +139,7 @@ curl -X POST http://127.0.0.1:9090/v1/chat/completions -H "Content-Type: applica
 - `legacy`：`microsoft/Florence-2-base` 的用户级 HF 缓存，离线可加载。
 - `modern`：显式目录（默认 `<Home>\models\Florence-2-base`）。准备顺序为“目录已完整 → HF 缓存复制 → `--reuse` 目录 → 联网下载”，不会回退到缓存路径。
 
-## OCR 本地部署
+## 本地 OCR 部署
 
 OCR 分支都提供 OpenAI 兼容接口（`/v1/chat/completions`、`/v1/models`、`/healthz`；FastAPI 分支另有 `/v1/ocr`）：
 
@@ -152,6 +174,9 @@ nexus config media vision list
 
 ## 分支约定
 
-- `main`：总览、发布物（如 `paddle-ocr.exe`），不放某一实现的源码；
-- `feat/*`：一个分支一套实现，根目录即项目根，自带 README；
+- `main`：总览、[`registry.json`](registry.json)、发布物（如 `paddle-ocr.exe`），不放某一实现的源码；
+- `plugin/<name>`：一个 Nexus 插件包，根目录即项目根，自带 `README.md` 与 `extension.json`；
+- `feat/<name>`：一套三方 feat 实现，根目录即项目根，自带 `README.md` 与 `extension.json`；
 - 分支之间不合并，按需单独 clone。
+
+发布规则与完整包结构：[docs/PUBLISHING_CN.md](docs/PUBLISHING_CN.md) · [English](docs/PUBLISHING.md)。
