@@ -1,0 +1,12 @@
+{
+  "name": "rapidocr-portable",
+  "kind": "feature",
+  "type": "executable",
+  "branch": "feat/rapidocr-portable",
+  "summary": {
+    "en": "RapidOCR (ONNX) standalone Windows executable, no Python environment required.",
+    "zh": "RapidOCR（ONNX）独立 Windows 可执行文件，无需 Python 环境。"
+  },
+  "ports": [8005],
+  "status": "stable"
+}
