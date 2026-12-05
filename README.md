@@ -18,10 +18,12 @@ src/local_vision_core.py     模型加载、缓存/布局校验、推理、OCR �
 src/local_vision_stdio.py    legacy：标准输入输出上的 JSON lines
 src/local_vision_server.py   modern：标准库 HTTP 服务
 src/model_store.py           运行时与部署/模型路径解析
-scripts/setup.ps1            venv、依赖、模型准备
+scripts/setup.ps1 / setup.sh venv、依赖、模型准备（Windows / Linux）
 scripts/fetch_model.py       legacy 缓存或 modern 项目快照
-scripts/start.ps1 / .bat     modern HTTP 启动脚本
-scripts/install-nexus.ps1    部署、选择目录、持久化环境变量、交互对话框
+scripts/start.ps1 / .bat    modern HTTP 启动脚本（Windows）
+scripts/start.sh             modern HTTP 启动脚本（Linux）
+scripts/install-nexus.ps1    部署、选择目录、持久化环境变量、交互对话框（Windows）
+scripts/install-nexus.sh     部署、持久化环境变量文件、终端交互（Linux）
 tests/                       布局、stdio 分帧、HTTP 冒烟测试
 requirements.txt             锁定且验证过的版本
 ```
@@ -190,6 +192,38 @@ OpenAI chat-completions 结构。第一个 `image_url` 部分用于分析；拼�
 
 `-NonInteractive`（或非交互式宿主）从不打开对话框，而是直接失败并给出应执行的确切命令。`-DryRun` 会打印解析出的 runtime/home/入口/python/模型来源、每个值的来源（命令行、环境变量、legacy 迁移或默认值）、将要写入或移除的 User 级变量，以及进程归属，然后直接退出，不复制文件也不修改环境。
 
+## Linux 部署（sh）
+
+Linux 使用对应的 sh 脚本。没有用户级注册表，持久化配置写入 `~/.nexus/local-vision.env`，并由 `~/.profile`、`~/.bashrc` 源码加载：
+
+```bash
+# 在默认用户级根目录做全新部署
+./scripts/install-nexus.sh -runtime legacy
+
+# modern 部署，显式指定模型目录
+./scripts/install-nexus.sh -runtime modern -model-dir /opt/local-vision/models/Florence-2-base
+
+# 已有 checkout：不复制文件，也不重装依赖
+./scripts/install-nexus.sh -runtime legacy -home /opt/local-vision -skip-setup
+
+# 预览解析出的 runtime/home/入口，不做任何改动
+./scripts/install-nexus.sh -runtime legacy -home /opt/local-vision -dry-run
+
+# 移除持久化的环境变量接线（部署文件保留）
+./scripts/install-nexus.sh -uninstall
+```
+
+语义与 `install-nexus.ps1` 一致：复制源文件（排除 `.git`、`.venv`、`models`、`__pycache__`）、
+创建/复用 `<home>/.venv`、安装依赖、准备模型（modern 默认软链到 HF 缓存，`-no-link` 改为复制）、
+校验入口与解释器。缺失项只在有 TTY 时终端交互询问；`-non-interactive` 或无 TTY 时直接失败并给出应执行的确切命令。
+安装后重启 shell（或 `. ~/.profile`）生效。
+
+启动 modern 服务：
+
+```bash
+./scripts/start.sh -home /opt/local-vision -model-dir /opt/local-vision/models/Florence-2-base -port 9090
+```
+
 ## 模型存储与迁移
 
 Legacy：
@@ -290,10 +324,12 @@ src/local_vision_core.py     model load, cache/layout validation, inference, OCR
 src/local_vision_stdio.py    legacy: JSON lines over stdin/stdout
 src/local_vision_server.py   modern: stdlib HTTP service
 src/model_store.py           runtime + deployment/model path resolution
-scripts/setup.ps1            venv, dependencies, model preparation
+scripts/setup.ps1 / setup.sh venv, dependencies, model preparation (Windows / Linux)
 scripts/fetch_model.py       legacy cache or modern project snapshot
-scripts/start.ps1 / .bat     modern HTTP launchers
-scripts/install-nexus.ps1    deploy, pick directories, persist env, dialogs
+scripts/start.ps1 / .bat     modern HTTP launchers (Windows)
+scripts/start.sh             modern HTTP launcher (Linux)
+scripts/install-nexus.ps1    deploy, pick directories, persist env, dialogs (Windows)
+scripts/install-nexus.sh     deploy, persist env file, terminal prompts (Linux)
 tests/                       layout, stdio framing, HTTP smoke test
 requirements.txt             pinned, known-good versions
 ```
@@ -486,6 +522,43 @@ runtime/home/entry/python/model source, where each value came from (command
 line, environment, legacy migration, or default), the User-scope variables it
 would write or remove, and who owns the process, then exits without copying
 files or changing the environment.
+
+## Setup on Linux (sh)
+
+Linux uses the corresponding sh scripts. There is no user-scope registry, so
+the persisted configuration lives in `~/.nexus/local-vision.env`, sourced from
+`~/.profile` and `~/.bashrc`:
+
+```bash
+# New deployment at the default user-level root
+./scripts/install-nexus.sh -runtime legacy
+
+# Modern deployment with an explicit model directory
+./scripts/install-nexus.sh -runtime modern -model-dir /opt/local-vision/models/Florence-2-base
+
+# Existing checkout, no copy and no dependency reinstall
+./scripts/install-nexus.sh -runtime legacy -home /opt/local-vision -skip-setup
+
+# Preview the resolved runtime/home/entry without changing anything
+./scripts/install-nexus.sh -runtime legacy -home /opt/local-vision -dry-run
+
+# Remove the persisted wiring (deployment files stay)
+./scripts/install-nexus.sh -uninstall
+```
+
+Semantics match `install-nexus.ps1`: copy the source (excluding `.git`, `.venv`,
+`models`, `__pycache__`), create/reuse `<home>/.venv`, install dependencies,
+prepare the model (modern links it to the HF cache by default; `-no-link`
+copies instead), and validate the entry and interpreter. Missing values are
+asked for in the terminal only when a TTY is available; `-non-interactive` or a
+missing TTY fails with the exact command to run. Restart the shell (or run
+`. ~/.profile`) afterwards to pick up the variables.
+
+Start the modern service:
+
+```bash
+./scripts/start.sh -home /opt/local-vision -model-dir /opt/local-vision/models/Florence-2-base -port 9090
+```
 
 ## Model storage and migration
 
