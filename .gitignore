@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 *.log
 
-# Local model caches (prefer the user-level HF cache; keep the repo clean)
+# Project-local model snapshots (see scripts/fetch_model.py; legacy HF cache
+# under ~/.cache/huggingface stays outside the repo)
 models/
 .cache/

@@ -36,7 +36,7 @@ def wait_ready(base, timeout_s=240):
         try:
             health = request_json(f"{base}/health", timeout=5)
             if health.get("status") == "ready":
-                return
+                return health
         except (urllib.error.URLError, ConnectionError, TimeoutError, OSError):
             pass
         time.sleep(1)
@@ -46,6 +46,12 @@ def wait_ready(base, timeout_s=240):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:9090")
+    parser.add_argument(
+        "--expect-runtime",
+        choices=("legacy", "modern"),
+        default=None,
+        help="fail unless /health reports this runtime",
+    )
     args = parser.parse_args()
     base = args.url.rstrip("/")
 
@@ -55,7 +61,15 @@ def main():
     image.save(buf, format="PNG")
     b64 = base64.b64encode(buf.getvalue()).decode("ascii")
 
-    wait_ready(base)
+    health = wait_ready(base)
+    print("/health ->", json.dumps(health, ensure_ascii=False))
+    for field in ("runtime", "modelLayout", "modelSource"):
+        if not health.get(field):
+            raise SystemExit(f"FAIL: /health is missing {field}")
+    if args.expect_runtime and health.get("runtime") != args.expect_runtime:
+        raise SystemExit(
+            f"FAIL: expected runtime={args.expect_runtime}, got {health.get('runtime')}"
+        )
 
     analyze = request_json(f"{base}/analyze", {"image": b64, "question": "Extract the text"})
     content = (analyze.get("content") or "").strip()
