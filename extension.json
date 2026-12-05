@@ -1,0 +1,13 @@
+{
+  "name": "fastapi-service",
+  "kind": "feature",
+  "type": "service",
+  "branch": "feat/fastapi-service",
+  "summary": {
+    "en": "Early PaddleOCR/RapidOCR + FastAPI prototype; prefer feat/rapidocr-fastapi.",
+    "zh": "早期 PaddleOCR/RapidOCR + FastAPI 原型，建议改用 feat/rapidocr-fastapi。"
+  },
+  "entry": "app.py",
+  "ports": [8004],
+  "status": "prototype"
+}
