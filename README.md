@@ -13,16 +13,18 @@ Each branch is self-contained: its root directory is the package root, it ships 
 
 [`registry.json`](registry.json) is the machine-readable, authoritative index. Published feature support:
 
-| Extension | Kind | Branch | Form | Default port | Status |
-| --- | --- | --- | --- | --- | --- |
-| PaddleOCR | feature | `main` (`paddle-ocr.exe`) | Windows executable | 8005 | stable |
-| RapidOCR (ONNX) | feature | `feat/rapidocr-portable` | Windows executable | 8005 | stable |
-| RapidOCR + FastAPI | feature | `feat/rapidocr-fastapi` | Python venv | 8007 | stable |
-| RapidOCR | feature | `feat/docker-rapidocr` | Docker | 8006 | stable |
-| PaddleOCR/RapidOCR + FastAPI | feature | `feat/fastapi-service` | Python venv | 8004 (example) | prototype |
-| Florence-2-base (local-vision) | feature | `feat/florence-http` | stdio / HTTP | none / 9090 | stable |
+| Extension | Kind | Capabilities | Branch | Form | Default port | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| PaddleOCR | feature | OCR | `main` (`paddle-ocr.exe`) | Windows executable | 8005 | stable |
+| RapidOCR (ONNX) | feature | OCR | `feat/rapidocr-portable` | Windows executable | 8005 | stable |
+| RapidOCR + FastAPI | feature | OCR | `feat/rapidocr-fastapi` | Python venv | 8007 | stable |
+| RapidOCR | feature | OCR | `feat/docker-rapidocr` | Docker | 8006 | stable |
+| PaddleOCR/RapidOCR + FastAPI | feature | OCR | `feat/fastapi-service` | Python venv | 8004 (example) | prototype |
+| Florence-2-base (local-vision) | feature | Vision (image description + VQA) | `feat/florence-http` | stdio / HTTP | none / 9090 | stable |
 
 No `plugin/*` branch is published yet. That is the next slot to fill.
+
+The capability column is authoritative: the OCR branches expose dedicated OCR endpoints, while `feat/florence-http` is vision-only (image description / visual question answering) and is **not** an OCR branch — it ships no standalone OCR service or OCR endpoint of its own.
 
 Ports are the defaults documented by each branch and can be overridden. OCR and vision understanding do not conflict and can run at the same time: for example OCR on 8007 and Florence-2 on 9090, with nexus-coder's `visionMode` / provider deciding which one is used.
 
@@ -64,7 +66,7 @@ git switch feat/florence-http
 
 Dependencies, startup parameters, and API details for each branch are documented in that branch's root `README.md`.
 
-## Reference feature: local vision (OCR + Florence-2)
+## Reference feature: local vision (Florence-2)
 
 This was the first published feature line and remains the reference for how a `feat/*` branch is shaped.
 

@@ -13,16 +13,18 @@ Nexus 的**所有插件与三方 feat 支持**统一在此发布。所有扩展�
 
 [`registry.json`](registry.json) 是机器可读的权威索引。已发布的三方 feat 支持：
 
-| 扩展 | 类型 | 分支 | 形态 | 默认端口 | 状态 |
-| --- | --- | --- | --- | --- | --- |
-| PaddleOCR | feature | `main`（`paddle-ocr.exe`） | Windows 可执行文件 | 8005 | stable |
-| RapidOCR（ONNX） | feature | `feat/rapidocr-portable` | Windows 可执行文件 | 8005 | stable |
-| RapidOCR + FastAPI | feature | `feat/rapidocr-fastapi` | Python venv | 8007 | stable |
-| RapidOCR | feature | `feat/docker-rapidocr` | Docker | 8006 | stable |
-| PaddleOCR/RapidOCR + FastAPI | feature | `feat/fastapi-service` | Python venv | 8004（示例） | prototype |
-| Florence-2-base（local-vision） | feature | `feat/florence-http` | stdio / HTTP | 无 / 9090 | stable |
+| 扩展 | 类型 | 能力 | 分支 | 形态 | 默认端口 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| PaddleOCR | feature | OCR | `main`（`paddle-ocr.exe`） | Windows 可执行文件 | 8005 | stable |
+| RapidOCR（ONNX） | feature | OCR | `feat/rapidocr-portable` | Windows 可执行文件 | 8005 | stable |
+| RapidOCR + FastAPI | feature | OCR | `feat/rapidocr-fastapi` | Python venv | 8007 | stable |
+| RapidOCR | feature | OCR | `feat/docker-rapidocr` | Docker | 8006 | stable |
+| PaddleOCR/RapidOCR + FastAPI | feature | OCR | `feat/fastapi-service` | Python venv | 8004（示例） | prototype |
+| Florence-2-base（local-vision） | feature | 视觉理解（图像描述 + 视觉问答） | `feat/florence-http` | stdio / HTTP | 无 / 9090 | stable |
 
 目前还没有 `plugin/*` 分支，这是下一个要补上的位置。
+
+「能力」列是权威口径：OCR 分支提供独立的 OCR 接口，而 `feat/florence-http` 只有视觉理解能力（图像描述 / 视觉问答），**不是** OCR 分支——它不附带独立的 OCR 服务或 OCR 接口。
 
 端口是该分支 README 的默认值，均可通过参数覆盖。OCR 与视觉理解互不冲突，可以同时跑：例如 OCR 用 8007、Florence-2 用 9090，由 nexus-coder 的 `visionMode` / provider 决定调用哪一个。
 
@@ -64,7 +66,7 @@ git switch feat/florence-http
 
 每个分支的依赖、启动参数和 API 细节以该分支根目录的 `README.md` 为准。
 
-## 参考 feat：本地视觉（OCR + Florence-2）
+## 参考 feat：本地视觉（Florence-2）
 
 这是最早发布的能力线，也是 `feat/*` 分支形态的参考样板。
 
