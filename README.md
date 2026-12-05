@@ -19,7 +19,7 @@ Two local vision tracks are covered, and they can be deployed side by side:
 | OCR | RapidOCR (ONNX) | `feat/rapidocr-portable` | Windows executable | 8005 |
 | OCR | RapidOCR + FastAPI | `feat/rapidocr-fastapi` | Python venv | 8007 |
 | OCR | RapidOCR | `feat/docker-rapidocr` | Docker | 8006 |
-| OCR | PaddleOCR + FastAPI | `feat/fastapi-service` | Python venv | 8005 |
+| OCR | PaddleOCR/RapidOCR + FastAPI (early prototype) | `feat/fastapi-service` | Python venv | 8004 (example) |
 | Vision + OCR | Florence-2-base (local-vision) | `feat/florence-http` | stdio / HTTP | none / 9090 |
 
 Ports are the defaults documented by each branch and can be overridden. OCR and vision understanding do not conflict and can run at the same time: for example OCR on 8007 and Florence-2 on 9090, with nexus-coder's `visionMode` / provider deciding which one is used.
@@ -139,7 +139,7 @@ Other forms:
 
 - `feat/rapidocr-portable` / `main`: standalone exe, no Python environment required;
 - `feat/docker-rapidocr`: Docker deployment;
-- `feat/fastapi-service`: PaddleOCR + FastAPI.
+- `feat/fastapi-service`: early PaddleOCR/RapidOCR + FastAPI prototype; prefer `feat/rapidocr-fastapi`.
 
 ## Integration with nexus-coder
 

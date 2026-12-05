@@ -19,7 +19,7 @@ Nexus 的本地视觉扩展集合。所有实现都在本机推理，图片不�
 | OCR | RapidOCR（ONNX） | `feat/rapidocr-portable` | Windows 可执行文件 | 8005 |
 | OCR | RapidOCR + FastAPI | `feat/rapidocr-fastapi` | Python venv | 8007 |
 | OCR | RapidOCR | `feat/docker-rapidocr` | Docker | 8006 |
-| OCR | PaddleOCR + FastAPI | `feat/fastapi-service` | Python venv | 8005 |
+| OCR | PaddleOCR/RapidOCR + FastAPI（早期原型） | `feat/fastapi-service` | Python venv | 8004（示例） |
 | 视觉理解 + OCR | Florence-2-base（local-vision） | `feat/florence-http` | stdio / HTTP | 无 / 9090 |
 
 端口是该分支 README 的默认值，均可通过参数覆盖。OCR 与视觉理解互不冲突，可以同时跑：例如 OCR 用 8007、Florence-2 用 9090，由 nexus-coder 的 `visionMode` / provider 决定调用哪一个。
@@ -139,7 +139,7 @@ curl http://127.0.0.1:8007/healthz
 
 - `feat/rapidocr-portable` / `main`：独立 exe，免 Python 环境；
 - `feat/docker-rapidocr`：Docker 部署；
-- `feat/fastapi-service`：PaddleOCR + FastAPI。
+- `feat/fastapi-service`：早期 PaddleOCR/RapidOCR + FastAPI 原型，建议改用 `feat/rapidocr-fastapi`。
 
 ## 与 nexus-coder 集成
 
