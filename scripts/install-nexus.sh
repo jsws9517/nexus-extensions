@@ -404,17 +404,12 @@ if [[ $SKIP_SETUP -eq 0 ]]; then
   build_setup_args
   if ! bash "$SETUP_SH" "${SETUP_ARGS[@]}"; then SETUP_EXIT=1; fi
 
-  if [[ $SETUP_EXIT -ne 0 ]] && is_interactive; then
-    read -rp "Setup failed. Enter the path to a Python 3.10+ interpreter [Enter to abort]: " picked
-    if [[ -n "$picked" ]]; then
-      PYTHON="$picked"
-      build_setup_args
-      SETUP_EXIT=0
-      if ! bash "$SETUP_SH" "${SETUP_ARGS[@]}"; then SETUP_EXIT=1; fi
-    fi
-  fi
+  # No interactive "enter a Python path" retry: setup.sh already auto-detects
+  # the system python3, and -python is the explicit escape hatch, so a setup
+  # failure is a clean, actionable failure — never a prompt to select an
+  # interpreter (which is usually a red herring; e.g. a full disk).
   if [[ $SETUP_EXIT -ne 0 ]]; then
-    fail "local-vision setup failed. Fix the Python environment or re-run with -skip-setup."
+    fail "local-vision setup failed. Free disk space / fix the Python environment and re-run, or pass -skip-setup to reuse an existing install."
   fi
 fi
 
@@ -425,13 +420,7 @@ if [[ -z "$PYTHON_PATH" ]]; then PYTHON_PATH="$(get_setting LLMA_VISION_PYTHON)"
 if [[ -z "$PYTHON_PATH" ]]; then PYTHON_PATH="$HOME_DIR/.venv/bin/python"; fi
 
 if [[ ! -e "$PYTHON_PATH" ]]; then
-  if is_interactive; then
-    read -rp "Python interpreter not found: $PYTHON_PATH. Enter the path to a Python 3.10+ interpreter [Enter to abort]: " picked
-    if [[ -n "$picked" ]]; then PYTHON_PATH="$picked"; fi
-  fi
-fi
-if [[ ! -e "$PYTHON_PATH" ]]; then
-  fail "Python interpreter not found: $PYTHON_PATH. Create the venv first: ./scripts/setup.sh -runtime $RUNTIME -home $HOME_DIR"
+  fail "Python interpreter not found: $PYTHON_PATH. Create the venv first: ./scripts/setup.sh -runtime $RUNTIME -home $HOME_DIR (or pass -python <path>)."
 fi
 if ! "$PYTHON_PATH" --version >/dev/null 2>&1; then
   fail "Python interpreter is not runnable: $PYTHON_PATH"
