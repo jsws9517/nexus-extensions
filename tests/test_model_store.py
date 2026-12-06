@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -145,6 +147,28 @@ class ModelSourceTests(unittest.TestCase):
         self.assertEqual(
             model_store.layout_for_source("microsoft/Florence-2-base"), "cache"
         )
+
+    def test_legacy_ignores_model_dir_and_logs(self):
+        # A model directory handed to the legacy runtime is NEVER used: the
+        # loader reads the HF cache, and the user is TOLD on stderr that the
+        # value was ignored. This printed line is the source of truth for
+        # "where do the weights actually live in legacy mode" (they live in
+        # the HF cache, not in any model-dir), so pin it verbatim.
+        with _clean_env():
+            sink = io.StringIO()
+            with contextlib.redirect_stderr(sink):
+                source = model_store.resolve_model_source(
+                    "legacy",
+                    "microsoft/Florence-2-base",
+                    model_dir=r"D:\unused\model",
+                )
+            self.assertEqual(source, "microsoft/Florence-2-base")
+            output = sink.getvalue()
+            self.assertIn(
+                "[local-vision] LOCAL_VISION_MODEL_DIR is ignored in legacy "
+                "runtime (D:\\unused\\model)",
+                output,
+            )
 
 
 if __name__ == "__main__":
