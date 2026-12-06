@@ -4,3 +4,10 @@ huggingface_hub==0.36.2
 pillow==12.3.0
 numpy==2.5.1
 safetensors==0.8.0
+# Florence-2 (transformers) modeling imports these at model-load time; they are not
+# transitive deps of the pinned torch/transformers, so they must be declared here.
+# Installed in the same `pip install -r` as the hard-pinned torch==2.13.0, so the
+# resolver keeps that torch version. (A bare `pip install einops timm` has no torch
+# anchor and bumps torch to the newest, re-downloading the ~420 MB wheel.)
+einops
+timm
