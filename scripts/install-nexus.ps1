@@ -255,7 +255,8 @@ if ($DryRun) {
   } else {
     $torchNote = ''
     if ($TorchIndexUrl) { $torchNote = " (torch index: $TorchIndexUrl)" }
-    elseif ($Cpu) { $torchNote = ' (torch index: https://download.pytorch.org/whl/cpu via -Cpu)' }
+    elseif ($Cpu) { $torchNote = ' (torch: CPU forced by -Cpu)' }
+    else { $torchNote = ' (torch: auto CPU unless NVIDIA/CUDA GPU detected)' }
     Write-Host "  SETUP    = venv + dependencies + model ($modelTarget)$torchNote"
   }
   if ($Runtime -eq 'modern') {

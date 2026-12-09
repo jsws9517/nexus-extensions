@@ -59,10 +59,30 @@ if ($Runtime -notin @('legacy', 'modern')) {
   $Runtime = 'legacy'
 }
 
-# CPU users should avoid the default CUDA torch wheel (which drags in nvidia-*).
-# -Cpu selects the official PyTorch CPU index; -TorchIndexUrl allows a custom one.
-if ($Cpu -and -not $TorchIndexUrl) {
-  $TorchIndexUrl = 'https://download.pytorch.org/whl/cpu'
+function Test-CudaGpuPresent {
+  # NVIDIA GPU (WMI) is the clearest signal a CUDA torch build is useful.
+  try {
+    $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -match 'NVIDIA' })
+    if ($gpus.Count -gt 0) { return $true }
+  } catch { }
+  # Fallback: nvidia-smi works => driver + NVIDIA GPU present.
+  $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+  if ($smi) {
+    $prev = $ErrorActionPreference
+    try {
+      $ErrorActionPreference = 'Continue'
+      & $smi.Source -L 2>$null | Out-Null
+      return ($LASTEXITCODE -eq 0)
+    } catch {
+      return $false
+    } finally {
+      $ErrorActionPreference = $prev
+    }
+  }
+  # Last fallback: CUDA_PATH is set (CUDA toolkit installed).
+  if ($env:CUDA_PATH -and (Test-Path $env:CUDA_PATH)) { return $true }
+  return $false
 }
 
 $venv = Join-Path $HomeDir '.venv'
@@ -92,16 +112,38 @@ if (-not $SkipDeps) {
     if (-not (Test-Path $requirements)) {
       throw "requirements.txt not found under $HomeDir or $sourceRoot"
     }
+    # Most users have no CUDA GPU. Auto-detect: when no torch index is forced,
+    # pick the CPU wheel on non-NVIDIA machines so pip does not pull the CUDA
+    # torch build and gigabytes of nvidia-* packages. -TorchIndexUrl always wins
+    # (explicit override, including a custom/mirrored CUDA index); -Cpu forces
+    # the CPU index. On a detected NVIDIA GPU we keep PyPI's default (CUDA) wheel.
+    $torchIndex = $TorchIndexUrl
+    $torchMode = 'default'
+    $pinCpu = $false
+    if (-not $torchIndex) {
+      if ($Cpu) {
+        $torchIndex = 'https://download.pytorch.org/whl/cpu'
+        $torchMode = 'cpu (forced by -Cpu)'
+        $pinCpu = $true
+      } elseif (Test-CudaGpuPresent) {
+        $torchMode = 'cuda (NVIDIA GPU detected)'
+      } else {
+        $torchIndex = 'https://download.pytorch.org/whl/cpu'
+        $torchMode = 'cpu (no NVIDIA/CUDA GPU detected)'
+        $pinCpu = $true
+      }
+    } else {
+      $torchMode = "custom index ($torchIndex)"
+    }
     Write-Host "[setup] Installing Python dependencies from $requirements"
+    Write-Host "[setup] Torch selection: $torchMode"
     & $venvPython -m pip --no-cache-dir install --upgrade pip
     if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
 
-    # Most users run this on CPU only. A custom/CPU torch index is applied to
-    # torch (and torchvision, if ever pinned) via a per-package requirements
-    # file so they resolve from the right wheel set, while the remaining
-    # packages still resolve from PyPI (or -PypiMirror). Without this, plain
-    # pip install pulls the CUDA torch build and gigabytes of nvidia-* wheels.
-    $torchIndex = $TorchIndexUrl
+    # A custom/CPU torch index is applied to torch (and torchvision/torchaudio,
+    # if ever pinned) via a per-package requirements file so they resolve from
+    # the right wheel set, while the remaining packages still resolve from PyPI
+    # (or -PypiMirror).
     if ($torchIndex) { Write-Host "[setup] Using torch index: $torchIndex" }
     $baseReq = @()
     $torchReq = @()
@@ -118,7 +160,7 @@ if (-not $SkipDeps) {
 
     if ($torchReq.Count -gt 0) {
       $reqs = $torchReq
-      if ($Cpu) {
+      if ($pinCpu) {
         # Pin the local +cpu build so the CPU wheel wins even when another
         # index also carries a matching base version.
         $reqs = @($torchReq | ForEach-Object {
