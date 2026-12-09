@@ -14,6 +14,8 @@ param(
   [string]$Python = '',
   [string]$Mirror = '',
   [string]$PypiMirror = '',
+  [string]$TorchIndexUrl = '',
+  [switch]$Cpu,
   [switch]$SkipDeps,
   [switch]$SkipModel,
   [switch]$Link
@@ -57,6 +59,12 @@ if ($Runtime -notin @('legacy', 'modern')) {
   $Runtime = 'legacy'
 }
 
+# CPU users should avoid the default CUDA torch wheel (which drags in nvidia-*).
+# -Cpu selects the official PyTorch CPU index; -TorchIndexUrl allows a custom one.
+if ($Cpu -and -not $TorchIndexUrl) {
+  $TorchIndexUrl = 'https://download.pytorch.org/whl/cpu'
+}
+
 $venv = Join-Path $HomeDir '.venv'
 $venvPython = Join-Path $venv 'Scripts\python.exe'
 
@@ -85,12 +93,67 @@ if (-not $SkipDeps) {
       throw "requirements.txt not found under $HomeDir or $sourceRoot"
     }
     Write-Host "[setup] Installing Python dependencies from $requirements"
-    & $venvPython -m pip install --upgrade pip
+    & $venvPython -m pip --no-cache-dir install --upgrade pip
     if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
-    $pipArgs = @('-r', $requirements)
-    if ($PypiMirror) { $pipArgs += @('-i', $PypiMirror) }
-    & $venvPython -m pip install @pipArgs
-    if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
+
+    # Most users run this on CPU only. A custom/CPU torch index is applied to
+    # torch (and torchvision, if ever pinned) via a per-package requirements
+    # file so they resolve from the right wheel set, while the remaining
+    # packages still resolve from PyPI (or -PypiMirror). Without this, plain
+    # pip install pulls the CUDA torch build and gigabytes of nvidia-* wheels.
+    $torchIndex = $TorchIndexUrl
+    if ($torchIndex) { Write-Host "[setup] Using torch index: $torchIndex" }
+    $baseReq = @()
+    $torchReq = @()
+    foreach ($raw in Get-Content $requirements) {
+      $line = $raw.Trim()
+      if (-not $line -or $line.StartsWith('#')) { continue }
+      $name = ($line -split '[<>=!~\[]')[0].Trim().ToLowerInvariant()
+      if ($torchIndex -and ($name -eq 'torch' -or $name -eq 'torchvision' -or $name -eq 'torchaudio')) {
+        $torchReq += $line
+      } else {
+        $baseReq += $line
+      }
+    }
+
+    if ($torchReq.Count -gt 0) {
+      $reqs = $torchReq
+      if ($Cpu) {
+        # Pin the local +cpu build so the CPU wheel wins even when another
+        # index also carries a matching base version.
+        $reqs = @($torchReq | ForEach-Object {
+          if ($_ -match '^(torch(?:vision|audio)?)\s*==\s*([0-9][0-9A-Za-z\.\-]*)\s*$') {
+            "$($Matches[1])==$($Matches[2])+cpu"
+          } else {
+            $_
+          }
+        })
+      }
+      $torchFile = [IO.Path]::GetTempFileName()
+      Set-Content -Path $torchFile -Value $reqs -Encoding ASCII
+      # --extra-index-url lets torch's own deps (sympy, jinja2, ...) resolve
+      # from PyPI / the chosen mirror even though the torch wheel itself comes
+      # from the dedicated torch index.
+      $extraIndex = if ($PypiMirror) { $PypiMirror } else { 'https://pypi.org/simple' }
+      $torchArgs = @('--no-cache-dir', 'install', '-r', $torchFile, '--index-url', $torchIndex, '--extra-index-url', $extraIndex)
+      & $venvPython -m pip @torchArgs
+      $torchExit = $LASTEXITCODE
+      Remove-Item $torchFile -Force -ErrorAction SilentlyContinue
+      if ($torchExit -ne 0) { throw "pip install (torch from $torchIndex) failed" }
+    }
+
+    $baseFile = [IO.Path]::GetTempFileName()
+    Set-Content -Path $baseFile -Value $baseReq -Encoding ASCII
+    $baseArgs = @('--no-cache-dir', 'install', '-r', $baseFile)
+    if ($PypiMirror) { $baseArgs += @('-i', $PypiMirror) }
+    & $venvPython -m pip @baseArgs
+    $baseExit = $LASTEXITCODE
+    Remove-Item $baseFile -Force -ErrorAction SilentlyContinue
+    if ($baseExit -ne 0) { throw "pip install failed" }
+
+    # Purge any leftover pip download cache so the install does not leave
+    # gigabytes of wheel/cache files behind on small disks.
+    & $venvPython -m pip cache purge 2>&1 | Out-Host
   } else {
     Write-Host '[setup] Python dependencies already installed'
   }

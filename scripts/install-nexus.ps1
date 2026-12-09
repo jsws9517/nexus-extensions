@@ -17,6 +17,8 @@ param(
   [string]$Python = '',
   [string]$Mirror = '',
   [string]$PypiMirror = '',
+  [string]$TorchIndexUrl = '',
+  [switch]$Cpu,
   [switch]$NonInteractive,
   [switch]$RemoveLegacyVars,
   [switch]$NoLink,
@@ -251,7 +253,10 @@ if ($DryRun) {
   if ($SkipSetup) {
     Write-Host '  SETUP    = skipped (-SkipSetup)'
   } else {
-    Write-Host "  SETUP    = venv + dependencies + model ($modelTarget)"
+    $torchNote = ''
+    if ($TorchIndexUrl) { $torchNote = " (torch index: $TorchIndexUrl)" }
+    elseif ($Cpu) { $torchNote = ' (torch index: https://download.pytorch.org/whl/cpu via -Cpu)' }
+    Write-Host "  SETUP    = venv + dependencies + model ($modelTarget)$torchNote"
   }
   if ($Runtime -eq 'modern') {
     Write-Host '  SERVICE  = user/supervisor starts scripts/start.ps1; coder attaches only; default port 9090'
@@ -316,6 +321,8 @@ if (-not $SkipSetup) {
     if ($PythonOverride) { $setupParams['Python'] = $PythonOverride }
     if ($Mirror) { $setupParams['Mirror'] = $Mirror }
     if ($PypiMirror) { $setupParams['PypiMirror'] = $PypiMirror }
+    if ($TorchIndexUrl) { $setupParams['TorchIndexUrl'] = $TorchIndexUrl }
+    if ($Cpu) { $setupParams['Cpu'] = $true }
 
     # Stream the child output to the terminal instead of letting it flow into
     # the function's return value: otherwise $exitCode becomes an array of log
